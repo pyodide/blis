@@ -2,7 +2,7 @@
 
 #
 # Build BLIS for the wasm32 configuration with Emscripten and run the
-# fast testsuite under Node.js.
+# fast testsuite and Fortran ABI checks under Node.js.
 #
 # Usage:
 #
@@ -26,6 +26,25 @@ JOBS="${JOBS:-$(nproc 2>/dev/null || getconf _NPROCESSORS_ONLN 2>/dev/null || ec
 
 log() { echo "$script_name: $*"; }
 die() { echo "$script_name: error: $*" >&2; exit 1; }
+
+# run_wasm_test <name> <emcc arguments...>: link $ARTIFACTS_DIR/<name>.js,
+# run it under $NODE and print its output. A failing step prints the end
+# of its log before stopping.
+run_wasm_test() {
+	local name=$1
+	shift
+	log "compiling $name"
+	if ! emcc "$@" -o "$ARTIFACTS_DIR/$name.js" > "$ARTIFACTS_DIR/$name.build.log" 2>&1; then
+		tail -n 40 "$ARTIFACTS_DIR/$name.build.log" >&2
+		die "$name failed to build; see $ARTIFACTS_DIR/$name.build.log"
+	fi
+	log "running $name under $NODE"
+	if ! "$NODE" "$ARTIFACTS_DIR/$name.js" > "$ARTIFACTS_DIR/$name.log" 2>&1; then
+		tail -n 40 "$ARTIFACTS_DIR/$name.log" >&2
+		die "$name exited nonzero; see $ARTIFACTS_DIR/$name.log"
+	fi
+	cat "$ARTIFACTS_DIR/$name.log"
+}
 
 rm -rf "$ARTIFACTS_DIR"
 mkdir -p "$ARTIFACTS_DIR"
@@ -109,5 +128,11 @@ fi
 pass_count="$(grep -c '[[:space:]]PASS$' "$TESTSUITE_OUT" || true)"
 [ "$pass_count" -gt 0 ] || die "testsuite produced no PASS results; see $ARTIFACTS_DIR/output.testsuite"
 log "testsuite passed ($pass_count PASS lines)"
+
+# Call the Fortran-77 BLAS symbols with the prototypes an external caller
+# such as SciPy uses. wasm-ld only warns about a signature mismatch and
+# turns the call into a trap, so the link must treat warnings as errors.
+run_wasm_test test-f77-abi ci/wasm/test-f77-abi.c \
+	-O2 lib/wasm32/libblis.a -lm -sALLOW_MEMORY_GROWTH=1 -Wl,--fatal-warnings
 
 log "WASM testsuite passed; artifacts in $ARTIFACTS_DIR"
