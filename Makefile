@@ -169,7 +169,7 @@ MK_INCL_DIR_INST          := $(INSTALL_INCDIR)/blis
 # Set the path to the subdirectory of the share installation directory.
 MK_SHARE_DIR_INST         := $(INSTALL_SHAREDIR)/blis
 
-PC_SHARE_DIR_INST         := $(INSTALL_SHAREDIR)/pkgconfig
+PC_LIB_DIR_INST           := $(INSTALL_LIBDIR)/pkgconfig
 
 
 #
@@ -1107,7 +1107,7 @@ $(foreach h, $(HELP_HEADERS_TO_INSTALL), $(eval $(call make-helper-header-rule,$
 
 # --- Install share rules ---
 
-install-share: check-env $(MK_SHARE_DIR_INST) $(PC_SHARE_DIR_INST)
+install-share: check-env $(MK_SHARE_DIR_INST)
 
 $(MK_SHARE_DIR_INST): $(CONFIGURE_FILE) $(FRAGS_TO_INSTALL) $(PLUGIN_FRAGS_TO_INSTALL) $(CONFIG_DIR)/$(CONFIG_NAME)/$(MAKE_DEFS_FILE)
 ifeq ($(ENABLE_VERBOSE),yes)
@@ -1152,7 +1152,7 @@ else
 	done
 endif
 
-$(PC_SHARE_DIR_INST): $(PC_IN_FILE)
+$(PC_LIB_DIR_INST): $(PC_IN_FILE)
 ifeq ($(ENABLE_VERBOSE),yes)
 	$(MKDIR) $(@)
 	$(shell cat "$(PC_IN_FILE)" \
@@ -1180,7 +1180,7 @@ endif
 
 # --- Install library rules ---
 
-install-libs: check-env $(MK_LIBS_INST)
+install-libs: check-env $(MK_LIBS_INST) $(PC_LIB_DIR_INST)
 
 # Install static library.
 $(INSTALL_LIBDIR)/%.a: $(BASE_LIB_PATH)/%.a $(CONFIG_MK_FILE)
